@@ -21,7 +21,8 @@
 #  v.1.2.40     24.03.2026 (Inclos colors en fecha, millorat temps final goteo)
 #  v.1.2.41     05.09.2026 (Ja no s'instala firefox si no estaba instalat)
 #  v.1.2.42     20.11.2026 (Ara a l'apartat de firefox sols s'actualitza firefox)
-ver="1.2.42     20.11.2026"
+#  v.1.3.00     17.12.2026 (Ara funciona tant per a Debian com per a Fedora)
+ver="1.3.00     17.12.2026"
 
 #IDEAS DE MEJORA
 # Aprender captura de Ctrl-c para avisar
@@ -66,6 +67,16 @@ sudo -k
 colorCorrecto="\e[1;37;42m"
 colorInstalar="\e[1;31;47m"
  colorLimpiar=$colorBase
+
+#Elegimos gestor de paquetes
+if command -v apt >/dev/null 2>&1; then
+    instalador="apt"
+elif command -v dnf >/dev/null 2>&1; then
+    instalador="dnf"
+else
+    echo "No existe ni apt ni dnf como gestores de paquetes... saliendo" >&2
+    exit 1
+fi
 
 #Benvinguda
 nom=$(who | awk '{printf $1}')
@@ -148,20 +159,22 @@ echo -n "#   Actualitzant caché "
 fecha $colorBase
 echo
 echo "###"
-echo $contra | sudo -k -S apt-get update -y #> /dev/null
+[[ "$instalador" == "apt" ]] && echo $contra | sudo -k -S apt-get update -y #> /dev/null
+[[ "$instalador" == "dnf" ]] && echo $contra | sudo -k -S sudo dnf makecache --refresh
 
 
 #Actualizamos Firefox
 echo -e "\n###"
-echo -n "#   Actualitzant firefox-esr "
+echo -n "#   Actualitzant firefox* "
 fecha $colorInstalar
 echo
 echo "###"
 #Consultamos si está instalado, si lo está lo actualizamos
-if dpkg -s firefox-esr >/dev/null 2>&1; then
-    echo $contra | sudo -k -S apt-get install --only-upgrade -y firefox-esr
+if dpkg -s firefox-esr >/dev/null 2>&1 || rpm -q firefox >/dev/null 2>&1; then
+    [[ "$instalador" == "apt" ]] && echo $contra | sudo -k -S apt-get install --only-upgrade -y firefox-esr
     # echo $contra | sudo -k -S apt-get upgrade --only-upgrade -y firefox-esr
     # echo $contra | sudo -k -S apt-get install -y firefox-esr #> /dev/null
+    [[ "$instalador" == "dnf" ]] && echo $contra | sudo -k -S dnf upgrade -y firefox
 else
     echo "Firefox no instalat...Ometent..."
 fi
@@ -174,7 +187,8 @@ if [ $# -ge 1 ]; then #Mayor o igual
         fire llamada_desde_actualizar
     else
         #Actualizamos los elementos pasados como argumento
-        echo $contra | sudo -k -S apt-get install --only-upgrade -y $*
+        [[ "$instalador" == "apt" ]] && echo $contra | sudo -k -S apt-get install --only-upgrade -y "$@"
+        [[ "$instalador" == "dnf" ]] && echo $contra | sudo -k -S dnf upgrade -y "$@"
     fi
 fi
 #If you do not want to install new packages; when used in conjunction with install, only-upgrade will install upgrades for already installed packages only and ignore requests to install new packages: añadir "--only-upgrade"
@@ -197,10 +211,12 @@ echo "###"
 ###
 # echo $contra | sudo -k -S apt-get upgrade -s
 # echo $contra | sudo -k -S apt-get upgrade --simulate
-echo $contra | sudo -k -S apt-get upgrade --just-print
+[[ "$instalador" == "apt" ]] && echo $contra | sudo -k -S apt-get upgrade --just-print
 # echo $contra | sudo -k -S apt-get upgrade --dry-run
 # echo $contra | sudo -k -S apt-get upgrade --recon
 # echo $contra | sudo -k -S apt-get upgrade --no-act
+
+[[ "$instalador" == "dnf" ]] && echo $contra | sudo -k -S dnf check-update #list upgradables
 
 
 #Actualizamos Programas
@@ -209,7 +225,8 @@ echo -n "#   Actualitzant programes y sistema "
 fecha $colorInstalar
 echo
 echo "###"
-echo $contra | sudo -k -S apt-get upgrade --with-new-pkgs -y #> /dev/null
+[[ "$instalador" == "apt" ]] && echo $contra | sudo -k -S apt-get upgrade --with-new-pkgs -y #> /dev/null
+[[ "$instalador" == "dnf" ]] && echo $contra | sudo -k -S dnf upgrade -y # upgrade
 
 
 #Eliminamos dependencias no usadas
@@ -218,7 +235,8 @@ echo -n "#   Aplicant autoremove "
 fecha  $colorInstalar
 echo
 echo "###"
-echo $contra | sudo -k -S apt-get autoremove -y #> /dev/null
+[[ "$instalador" == "apt" ]] && echo $contra | sudo -k -S apt-get autoremove -y #> /dev/null
+[[ "$instalador" == "dnf" ]] && echo $contra | sudo -k -S dnf autoremove -y #autorremove agresiu
 
 
 #Borramos papelera

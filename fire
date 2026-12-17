@@ -8,6 +8,7 @@
 
 #Alex
 #16.11.2023 mod 20.05.2024
+#           mod 17.12.2026
 
 #Llamo a otro script mio que actualiza correctamente
 #Es preferible usar fire, así me olbigo a actualizar
@@ -19,16 +20,27 @@
 # (predeterminada) si NO HAY ARGUMENTOS actualizo el sistema y abro firefox-esr lo antes posible
 #    internamente -> llamo a actualizar y llamo a "fire 1" desde actualizar
 
+#Elegimos gestor de paquetes
+if command -v apt >/dev/null 2>&1; then
+    instalador="apt"
+elif command -v dnf >/dev/null 2>&1; then
+    instalador="dnf"
+else
+    echo "No existe ni apt ni dnf como gestores de paquetes... saliendo" >&2
+    exit 1
+fi
+
 if [ $# -ge 1 ]; then #Mayor o igual
     #Si hay argumentos se desea ejecutar firefox
-    if [ "$1" = "llamada_desde_actualizar" ] && dpkg -s firefox-esr >/dev/null 2>&1; then #igual
+    if [ "$1" = "llamada_desde_actualizar" ] && dpkg -s firefox-esr >/dev/null 2>&1 || rpm -q firefox >/dev/null 2>&1; then #igual
         #Si el primer argumento es "llamada_desde_actualizar" y
         # firefox esta instalado -> se ejecuta firefox sin argumentos.
         #   (llamada interna desde script actualizar)
         #   Ej:     "fire llamada_desde_actualizar"
-        echo "  firefox-esr &"  #Informo de que se ejecuta firefox
-        #firefox-esr > /dev/null 2>&1 &
-        nohup firefox-esr > /dev/null 2>&1 &
+        [[ "$instalador" == "apt" ]] && echo "  firefox-esr &"  #Informo de que se ejecuta firefox
+        [[ "$instalador" == "apt" ]] && nohup firefox-esr > /dev/null 2>&1 &
+        [[ "$instalador" == "dnf" ]] && echo "  firefox &"  #Informo de que se ejecuta firefox
+        [[ "$instalador" == "dnf" ]] && nohup firefox     > /dev/null 2>&1 &
     elif  [ "$1" = "e" ]; then
         #Caso quiero actualizar y cerrar terminal al terminar
         #   Ej:     "fire e"
@@ -38,9 +50,10 @@ if [ $# -ge 1 ]; then #Mayor o igual
         #Si se ejecuta con un el primer argumento distinto al anterior,
         #se ejecuta normal con todos los argumntos que se llamen.
         #   Ej:     "fire youtube.com live.com"
-        echo "  firefox-esr &"  #Informo de que se ejecuta firefox
-        #firefox-esr $* > /dev/null 2>&1 &
-        nohup firefox-esr $* > /dev/null 2>&1 &
+        [[ "$instalador" == "apt" ]] && echo "  firefox-esr $@ "  #Informo de que se ejecuta firefox
+        [[ "$instalador" == "apt" ]] && nohup firefox-esr "$@" > /dev/null 2>&1 &
+        [[ "$instalador" == "dnf" ]] && echo "  firefox $@ "  #Informo de que se ejecuta firefox
+        [[ "$instalador" == "dnf" ]] && nohup firefox     "$@" > /dev/null 2>&1 &
     fi
 else
     #Si no hay argumentos se actualiza el
